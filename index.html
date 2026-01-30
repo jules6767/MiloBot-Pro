@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>MiloBot Pro Debug Master – Roblox AI</title>
+<style>
+*{box-sizing:border-box;font-family:"Segoe UI",system-ui,sans-serif;margin:0;padding:0}
+body{background:#1b1b1b;display:flex;justify-content:center;align-items:center;height:100vh}
+#milobot{width:560px;height:870px;background:#2a2a2a;border-radius:14px;box-shadow:0 20px 40px rgba(0,0,0,0.5);display:flex;flex-direction:column;overflow:hidden;border:2px solid #3a3c3c}
+#menuTop{display:flex;justify-content:center;gap:12px;background:#1e1e1e;padding:6px;border-bottom:2px solid #3c3c3c;flex-shrink:0}
+.menuBtn{padding:6px 12px;border-radius:6px;border:none;background:#007aff;color:white;cursor:pointer;transition:0.2s;font-weight:600}
+.menuBtn:hover{background:#005bb5;transform:scale(1.05);}
+#header{background:#141414;color:#f5f5f5;padding:14px;font-weight:700;text-align:center;font-size:22px;border-bottom:2px solid #3c3c3c;box-shadow:0 4px 6px rgba(0,0,0,0.3);flex-shrink:0}
+#controls{display:flex;justify-content:space-between;padding:6px 14px;font-size:12px;color:#dcdcdc;border-bottom:1px solid #3c3c3c;flex-shrink:0}
+#chat{flex:1;padding:14px;overflow-y:auto;background:#212121;display:flex;flex-direction:column}
+.bubble{max-width:75%;padding:10px 14px;border-radius:12px;margin-bottom:10px;font-size:14px;line-height:1.4;word-wrap:break-word;transition:all 0.25s ease;opacity:0;transform:translateY(15px) scale(0.95);}
+.bubble.show{opacity:1;transform:translateY(0) scale(1);}
+.user{background:#007aff;color:white;margin-left:auto;border-bottom-right-radius:4px;box-shadow:0 3px 6px rgba(0,0,0,0.3)}
+.bot{background:#3c3c3c;color:#f5f5f5;margin-right:auto;border-bottom-left-radius:4px;box-shadow:0 3px 6px rgba(0,0,0,0.3)}
+#inputZone{display:flex;padding:12px;border-top:1px solid #3c3c3c;background:#1c1c1c;flex-shrink:0}
+#inputZone input{flex:1;border:none;padding:12px;font-size:14px;outline:none;color:#f5f5f5;background:#2e2e2e;border-radius:8px}
+#inputZone button{background:#007aff;border:none;color:white;padding:12px 18px;border-radius:8px;cursor:pointer;margin-left:10px;font-weight:600;transition:0.2s}
+#inputZone button:hover{background:#005bb5}
+#scriptArea{background:#1e1e1e;color:#f5f5f5;padding:12px;font-family:monospace;font-size:13px;border-radius:8px;margin-top:8px;white-space:pre-wrap;overflow-x:auto;max-height:180px;border:1px solid #3c3c3c}
+#options{display:flex;justify-content:center;margin-top:8px;gap:8px;flex-wrap:wrap}
+.optionBtn{padding:8px 14px;background:#007aff;color:white;border:none;border-radius:8px;cursor:pointer;font-size:14px;transition:0.25s}
+.optionBtn:hover{background:#005bb5;transform:scale(1.05);}
+#debugArea{background:#111;color:#00ff77;padding:8px;font-family:monospace;font-size:12px;border-radius:6px;margin-top:6px;white-space:pre-wrap;overflow-x:auto;max-height:120px;border:1px solid #0f0;}
+</style>
+</head>
+<body>
+<div id="milobot">
+
+<!-- MENU SUPÉRIEUR -->
+<div id="menuTop">
+  <button class="menuBtn" onclick="setMode('normal')">Mode Normal</button>
+  <button class="menuBtn" onclick="setMode('debug')">Mode Debug</button>
+  <button class="menuBtn" onclick="setMode('studio')">Style Studio</button>
+  <button class="menuBtn" onclick="setMode('fun')">Mode Fun</button>
+</div>
+
+<div id="header">🧠 MiloBot Pro Debug Master</div>
+<div id="controls">
+<span>Mode Roblox Pro</span>
+<span>API <input type="checkbox" disabled></span>
+</div>
+<div id="chat"></div>
+<div id="options"></div>
+<div id="scriptArea"></div>
+<div id="debugArea">Zone debug : Colle ton erreur Roblox ici pour analyse complète</div>
+<div id="inputZone">
+<input id="userInput" placeholder="Pose ton problème Roblox ou colle ton erreur..." />
+<button onclick="send()">Envoyer</button>
+</div>
+</div>
+
+<script>
+const chat=document.getElementById("chat");
+const input=document.getElementById("userInput");
+const scriptArea=document.getElementById("scriptArea");
+const options=document.getElementById("options");
+const debugArea=document.getElementById("debugArea");
+let memory=JSON.parse(localStorage.getItem("milobot_memory"))||[];
+let state=null;
+let currentMode="normal";
+
+// ====== Gestion bulles et mode ======
+function setMode(mode){
+  currentMode=mode;
+  addBubble("Mode changé en : "+mode,"bot");
+  let botColor="#3c3c3c", userColor="#007aff";
+  switch(mode){
+    case "debug": botColor="#ff5555"; userColor="#ffdd55"; break;
+    case "studio": botColor="#3c3c3c"; userColor="#00ccff"; break;
+    case "fun": botColor="#ff00ff"; userColor="#00ffdd"; break;
+    default: botColor="#3c3c3c"; userColor="#007aff"; break;
+  }
+  document.querySelectorAll(".bot").forEach(b=>b.style.background=botColor);
+  document.querySelectorAll(".user").forEach(b=>b.style.background=userColor);
+}
+
+// ====== Bulles ======
+function addBubble(text,type){
+  const div=document.createElement("div");
+  div.className="bubble "+type;
+  div.textContent=text;
+  chat.appendChild(div);
+  setTimeout(()=>div.classList.add("show"),10);
+  chat.scrollTop=chat.scrollHeight;
+}
+
+// ====== Génération scripts ======
+function generateLocalScript(){return `-- Exemple LocalScript pour bouton GUI\nlocal button = script.Parent\nbutton.MouseButton1Click:Connect(function()\n    print("Bouton cliqué !")\nend)\n-- Place ce LocalScript dans StarterGui > ScreenGui > Button`}
+function generateServerScript(){return `-- Exemple Script côté serveur\ngame.Players.PlayerAdded:Connect(function(player)\n    player.CharacterAdded:Connect(function(char)\n        char:SetPrimaryPartCFrame(CFrame.new(0,10,0))\n    end)\nend)\n-- Mets ce Script dans ServerScriptService`}
+function generateToolScript(){return `-- Exemple Tool simple\nlocal tool = script.Parent\ntool.Activated:Connect(function()\n    print(tool.Name.." utilisé !")\nend)\n-- Place Tool dans StarterPack avec ce Script serveur`}
+function generateGUI(){return `-- Exemple GUI simple\nlocal screenGui = Instance.new("ScreenGui")\nlocal button = Instance.new("TextButton")\nbutton.Text = "Cliquer"\nbutton.Size = UDim2.new(0,100,0,50)\nbutton.Position = UDim2.new(0.5, -50,0.5,-25)\nbutton.Parent = screenGui\nscreenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")`}
+function generateSpawn(){return `-- Exemple Spawn / Teleport\ngame.Players.PlayerAdded:Connect(function(player)\n    player.CharacterAdded:Connect(function(char)\n        char:SetPrimaryPartCFrame(CFrame.new(0,10,0))\n    end)\nend)`}
+function generateDataStore(){return `-- Exemple DataStore sécurisé\nlocal DataStoreService = game:GetService("DataStoreService")\nlocal ds = DataStoreService:GetDataStore("PlayerData")\n\ngame.Players.PlayerRemoving:Connect(function(player)\n    ds:SetAsync(player.UserId, player.leaderstats.Points.Value)\nend)`}
+
+// ====== Options interactives ======
+function showOptions(){
+  options.innerHTML='';
+  ["LocalScript","Script serveur","Tool","GUI","Spawn","DataStore"].forEach(opt=>{
+    const btn=document.createElement("button");
+    btn.className="optionBtn";
+    btn.textContent=opt;
+    btn.onclick=()=>{input.value=opt;send();}
+    options.appendChild(btn);
+  })
+}
+
+// ====== Debug avancé ======
+function debugErrorAdvanced(msg){
+  msg=msg.toLowerCase();
+  let result="";
+  const lines=msg.split("\n");
+  lines.forEach((line,i)=>{
+    if(line.includes("nil")&&line.includes("attempt to")) result+=`Ligne ${i+1}: Variable nil. Vérifie l'objet ou propriété.\n`;
+    else if(line.includes("expected")&&line.includes("near")) result+=`Ligne ${i+1}: Erreur de syntaxe. Vérifie parenthèses et virgules.\n`;
+    else if(line.includes("cannot find")||line.includes("does not exist")) result+=`Ligne ${i+1}: Objet introuvable. Vérifie le chemin et le nom.\n`;
+    else result+=`Ligne ${i+1}: Vérifie cette ligne pour possible erreur.\n`;
+  });
+  result+="\n✅ Suggestions:\n- Vérifie les noms exacts des objets.\n- Assure-toi que les variables sont initialisées.\n- Vérifie la syntaxe Lua.\n";
+  return result;
+}
+
+// ====== IA avec suivi ======
+function proBrain(msg){
+  const m=msg.toLowerCase();
+  if(m.includes("error")||m.includes("erreur")||m.includes("nil")) return debugErrorAdvanced(msg);
+  if(state==="generer_script"){
+    state=null;
+    options.innerHTML='';
+    switch(true){
+      case m.includes("localscript"): return generateLocalScript();
+      case m.includes("script serveur"): return generateServerScript();
+      case m.includes("tool"): return generateToolScript();
+      case m.includes("gui"): return generateGUI();
+      case m.includes("spawn"): return generateSpawn();
+      case m.includes("datastore"): return generateDataStore();
+      case m.includes("oui"): return generateLocalScript();
+      default: return generateLocalScript();
+    }
+  }
+  if(["script","localscript","tool","gui","spawn","datastore"].some(k=>m.includes(k))){
+    state="generer_script";
+    showOptions();
+    return "Ok 🙂 Quel type de script veux-tu ? Clique sur un bouton ou tape le nom.";
+  }
+  if(m.includes("bonjour")||m.includes("salut")) return "Salut 👋 Pose-moi n'importe quelle question Roblox, je génère du code et analyse les erreurs.";
+  return "Je peux répondre à toute question Roblox 🙂 Explique ton problème ou colle ton erreur pour debug complet.";
+}
+
+// ====== Envoi message ======
+function send(){
+  const text=input.value.trim();
+  if(!text)return;
+  addBubble(text,"user");
+  memory.push(text);
+  localStorage.setItem("milobot_memory",JSON.stringify(memory));
+  input.value="";
+  addBubble("Analyse en cours…","bot");
+  let reply;
+  try{
+    reply=proBrain(text);
+    if(reply.includes("-- Exemple")) scriptArea.textContent=reply;
+    if(text.toLowerCase().includes("error")||text.toLowerCase().includes("erreur")) debugArea.textContent=reply;
+  }catch{reply="Erreur interne, je continue à t'aider."}
+  chat.lastChild.remove();
+  addBubble(reply,"bot");
+}
+
+input.addEventListener("keydown",e=>{if(e.key==="Enter")send()});
+
+// Message de bienvenue
+addBubble("MiloBot Pro Debug Master est prêt 🧠🎮. Utilise le menu en haut pour changer de mode ou pose ton problème Roblox.", "bot");
+</script>
+</body>
+</html>
+
